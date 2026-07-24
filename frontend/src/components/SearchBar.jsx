@@ -6,6 +6,7 @@ export default function SearchBar({ value, onChange }) {
       placeholder="Search tasks..."
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      aria-label="Search tasks"
     />
   );
 }

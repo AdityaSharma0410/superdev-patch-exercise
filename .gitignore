@@ -28,3 +28,6 @@ Thumbs.db
 *.trace.db
 *.lock.db
 .internal/
+
+# Local prep notes — not for submission
+HANDWRITTEN_NOTES_GUIDE.md

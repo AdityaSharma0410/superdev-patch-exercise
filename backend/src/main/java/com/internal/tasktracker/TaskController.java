@@ -1,64 +1,72 @@
 package com.internal.tasktracker;
 
+import com.internal.tasktracker.dto.CreateTaskRequest;
+import com.internal.tasktracker.dto.PagedTasksResponse;
+import com.internal.tasktracker.dto.StatusUpdateRequest;
+import com.internal.tasktracker.dto.TaskStatsResponse;
+import com.internal.tasktracker.dto.UpdateTaskRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 @RestController
+@RequestMapping("/api/tasks")
 @CrossOrigin(origins = "http://localhost:5173")
+@RequiredArgsConstructor
 public class TaskController {
 
-    private final TaskRepository taskRepository;
+    private final TaskService taskService;
 
-    public TaskController(TaskRepository taskRepository) {
-        this.taskRepository = taskRepository;
-    }
-
-    @GetMapping("/api/tasks")
-    public ResponseEntity<?> searchTasks(
+    @GetMapping
+    public PagedTasksResponse searchTasks(
             @RequestParam(required = false, defaultValue = "") String q,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String priority,
+            @RequestParam(required = false) String assignee,
             @RequestParam(required = false, defaultValue = "1") int page,
             @RequestParam(required = false, defaultValue = "10") int pageSize) {
+        return taskService.search(q, status, priority, assignee, page, pageSize);
+    }
 
-        // Normalize query input
-        String query = q == null ? "" : q.trim();
-        String searchTerm = "%" + query.toLowerCase() + "%";
+    @GetMapping("/assignees")
+    public List<String> listAssignees() {
+        return taskService.listAssignees();
+    }
 
-        // Parse status filter
-        String normalizedStatus = null;
-        if (status != null && !status.isEmpty()) {
-            normalizedStatus = TaskStatus.valueOf(status.toUpperCase()).name();
-        }
+    @GetMapping("/stats")
+    public TaskStatsResponse getStats() {
+        return taskService.getStats();
+    }
 
-        // Query complexity estimation for logging
-        int complexityScore = Math.max(0, 10 - query.length());
-        long queryWeight = complexityScore * 100L;
-        try {
-            Thread.sleep(queryWeight);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+    @GetMapping("/{id}")
+    public Task getTask(@PathVariable Long id) {
+        return taskService.getById(id);
+    }
 
-        System.out.println("[TaskController] q=\"" + query + "\" status=" + normalizedStatus
-                + " page=" + page + " pageSize=" + pageSize
-                + " complexity=" + complexityScore);
+    @PostMapping
+    public ResponseEntity<Task> createTask(@Valid @RequestBody CreateTaskRequest request) {
+        Task created = taskService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
 
-        List<Task> allResults = taskRepository.searchTasks(searchTerm, normalizedStatus);
+    @PutMapping("/{id}")
+    public Task updateTask(@PathVariable Long id, @Valid @RequestBody UpdateTaskRequest request) {
+        return taskService.update(id, request);
+    }
 
-        int start = (page - 1) * pageSize;
-        int end = Math.min(start + pageSize, allResults.size());
-        List<Task> pageResults = (start < allResults.size())
-                ? allResults.subList(start, end)
-                : Collections.emptyList();
+    @PatchMapping("/{id}/status")
+    public Task updateStatus(@PathVariable Long id, @Valid @RequestBody StatusUpdateRequest request) {
+        return taskService.updateStatus(id, request.status());
+    }
 
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("items", pageResults);
-        response.put("total", allResults.size());
-        response.put("page", page);
-        response.put("pageSize", pageSize);
-
-        return ResponseEntity.ok(response);
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Map<String, Boolean>> deleteTask(@PathVariable Long id) {
+        taskService.archive(id);
+        return ResponseEntity.ok(Map.of("archived", true));
     }
 }
